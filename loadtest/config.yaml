@@ -1,0 +1,11 @@
+# Azure Load Testing configuration (Locust). Used by scripts/loadtest.sh.
+version: v0.1
+testId: contoso-orders-basic
+displayName: Contoso Orders - basic load
+description: 20 virtual users for 5 minutes against the Contoso Orders API
+testType: Locust
+testPlan: locustfile.py
+engineInstances: 1
+failureCriteria:
+  - avg(response_time_ms) > 2000
+  - percentage(error) > 5

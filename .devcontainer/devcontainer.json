@@ -1,0 +1,21 @@
+{
+  "name": "Azure Monitor + Grafana + AI demo",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/azure-cli:1": {
+      "installBicep": true
+    },
+    "ghcr.io/azure/azure-dev/azd:latest": {}
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-azuretools.vscode-bicep",
+        "ms-azuretools.azure-dev",
+        "ms-python.python",
+        "GitHub.copilot-chat"
+      ]
+    }
+  },
+  "postCreateCommand": "chmod +x scripts/*.sh"
+}

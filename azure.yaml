@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+name: azmon-grafana-ai-demo
+metadata:
+  template: azmon-grafana-ai-demo@1.0.0
+
+infra:
+  provider: bicep
+  path: infra
+  module: main
+
+services:
+  api:
+    project: ./src/api
+    language: python
+    host: containerapp
+    docker:
+      path: ./Dockerfile
+      context: .
+      # The image is built by Azure Container Registry, so Docker is not needed locally.
+      remoteBuild: true
+
+hooks:
+  preprovision:
+    shell: sh
+    run: ./scripts/preflight.sh
+  postprovision:
+    shell: sh
+    run: ./scripts/postprovision.sh
+  postdeploy:
+    shell: sh
+    run: ./scripts/show-urls.sh
+  predown:
+    shell: sh
+    run: ./scripts/predown.sh
