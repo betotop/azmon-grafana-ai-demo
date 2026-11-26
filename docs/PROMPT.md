@@ -19,6 +19,8 @@ Sirve para regenerar o extender la demo con un agente de código (Claude Code, G
 | SQL sin passwords | Entra-only | Entra-only con la identidad administrada de la API como administrador | Evita `sqlcmd` y scripts con shared keys, bloqueados por política |
 | Logs de Container Apps | (implícito) | Destino `azure-monitor` y diagnostic setting | Evita la shared key del workspace |
 | Modelo pequeño | (no especificado) | `gpt-5.4-mini` por parámetro | `gpt-4o-mini` está en retiro |
+| Red | Acceso público | Virtual network, private endpoints para SQL, Storage y Key Vault, y Container Apps integrado a la red | Las suscripciones gobernadas (MCAPS) apagan el acceso público de esos servicios aunque la plantilla pida lo contrario; el primer despliegue falló por eso |
+| Llave de `/admin/chaos` | Solo en Key Vault | En Key Vault (la lee la API) y en el ambiente local de azd | Con Key Vault privado, el script no puede leerla desde el equipo de quien presenta |
 
 ## Prompt
 
@@ -54,6 +56,8 @@ Núcleo (siempre):
   instrumentada con Azure Monitor OpenTelemetry Distro. Logs del environment con destino `azure-monitor`
 - Azure SQL Database serverless con auto-pause y autenticación solo Entra (la identidad de la API es admin)
 - Storage Account (blob para recibos, sin shared keys) y Key Vault (RBAC)
+- Virtual network con private endpoints y zonas DNS privadas para SQL, Blob y Key Vault, los tres sin acceso
+  público; el environment de Container Apps integrado a esa red (ingress público)
 - Diagnostic settings de todos los recursos hacia Log Analytics
 Opcionales (parámetros bool, default false):
 - enableOpenAI: Microsoft Foundry con un modelo pequeño vigente; la API lo usa en /recommend y emite telemetría
@@ -69,6 +73,7 @@ Opcionales (parámetros bool, default false):
 - Endpoints: GET /health (no toca SQL), POST /orders (SQL y Blob), GET /orders, GET /orders/{id}, GET /products,
   GET /recommend (modelo si existe, reglas si no)
 - /admin/chaos protegido con una llave guardada en Key Vault que la API lee con su identidad administrada.
+  El preflight la genera una vez por ambiente y la deja también en el ambiente local de azd para chaos.sh.
   Modos: latency (WAITFOR real en SQL), errors (HTTP 500 al 30% con excepción), dependency (Storage 404), off
 - Cada cambio de modo deja una traza "chaos mode changed" y un atributo chaos.mode en el span del request
 - Todo con managed identity; ningún secreto en código ni en variables de entorno

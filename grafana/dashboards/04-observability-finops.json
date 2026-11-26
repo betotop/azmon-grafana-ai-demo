@@ -129,7 +129,7 @@
           },
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "union withsource = SourceTable * | where $__timeFilter(TimeGenerated) | where _IsBillable == true | summarize GB = round(sum(_BilledSize) / 1e9, 4)",
+            "query": "union * | where $__timeFilter(TimeGenerated) | where _IsBillable == true | summarize GB = round(sum(_BilledSize) / 1e9, 4)",
             "resources": [
               "__LAW_ID__"
             ],
@@ -195,7 +195,7 @@
           },
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "union withsource = SourceTable * | where $__timeFilter(TimeGenerated) | where _IsBillable == true | summarize USD = round(sum(_BilledSize) / 1e9 * todouble('$price_per_gb'), 4)",
+            "query": "union * | where $__timeFilter(TimeGenerated) | where _IsBillable == true | summarize USD = round(sum(_BilledSize) / 1e9 * todouble('$price_per_gb'), 4)",
             "resources": [
               "__LAW_ID__"
             ],
@@ -261,7 +261,7 @@
           },
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "union withsource = SourceTable * | where TimeGenerated > ago(24h) | where _IsBillable == true | summarize USD = round(sum(_BilledSize) / 1e9 * 30 * todouble('$price_per_gb'), 2)",
+            "query": "union * | where TimeGenerated > ago(24h) | where _IsBillable == true | summarize USD = round(sum(_BilledSize) / 1e9 * 30 * todouble('$price_per_gb'), 2)",
             "resources": [
               "__LAW_ID__"
             ],
@@ -327,7 +327,7 @@
           },
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "union withsource = SourceTable * | where TimeGenerated > startofday(now()) | where _IsBillable == true | summarize Pct = round(100.0 * sum(_BilledSize) / 1e9 / 1.0, 2)",
+            "query": "union * | where TimeGenerated > startofday(now()) | where _IsBillable == true | summarize Pct = round(100.0 * sum(_BilledSize) / 1e9 / 1.0, 2)",
             "resources": [
               "__LAW_ID__"
             ],
@@ -400,7 +400,7 @@
           },
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "union withsource = SourceTable * | where $__timeFilter(TimeGenerated) | summarize Tables = dcount(SourceTable)",
+            "query": "union * | where $__timeFilter(TimeGenerated) | summarize Tables = dcount(Type)",
             "resources": [
               "__LAW_ID__"
             ],
@@ -465,7 +465,7 @@
           },
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "union withsource = SourceTable * | where $__timeFilter(TimeGenerated) | where _IsBillable == true | summarize MB = sum(_BilledSize) / 1e6 by bin(TimeGenerated, $__interval), Table = SourceTable | order by TimeGenerated asc",
+            "query": "union * | where $__timeFilter(TimeGenerated) | where _IsBillable == true | summarize MB = sum(_BilledSize) / 1e6 by bin(TimeGenerated, $__interval), Table = Type | order by TimeGenerated asc",
             "resources": [
               "__LAW_ID__"
             ],
@@ -531,7 +531,7 @@
           },
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "union withsource = SourceTable * | where $__timeFilter(TimeGenerated) | where _IsBillable == true | summarize MB = round(sum(_BilledSize) / 1e6, 3) by Table = SourceTable | order by MB desc",
+            "query": "union * | where $__timeFilter(TimeGenerated) | where _IsBillable == true | summarize MB = round(sum(_BilledSize) / 1e6, 3) by Table = Type | order by MB desc",
             "resources": [
               "__LAW_ID__"
             ],
@@ -595,7 +595,7 @@
           },
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "union withsource = SourceTable * | where $__timeFilter(TimeGenerated) | where _IsBillable == true | summarize Records = count(), MB = round(sum(_BilledSize) / 1e6, 3) by Table = SourceTable | extend ['Est. USD'] = round(MB / 1000 * todouble('$price_per_gb'), 4), ['Avg bytes per record'] = round(MB * 1e6 / Records, 0) | order by MB desc | take 25",
+            "query": "union * | where $__timeFilter(TimeGenerated) | where _IsBillable == true | summarize Records = count(), MB = round(sum(_BilledSize) / 1e6, 3) by Table = Type | extend ['Est. USD'] = round(MB / 1000 * todouble('$price_per_gb'), 4), ['Avg bytes per record'] = round(MB * 1e6 / Records, 0) | order by MB desc | take 25",
             "resources": [
               "__LAW_ID__"
             ],

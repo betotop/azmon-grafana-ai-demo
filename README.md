@@ -175,6 +175,11 @@ Carpeta **Azure Monitor AI Demo** en Grafana:
 
 Cada dashboard marca con una anotación roja el momento en que se inyectó una falla.
 
+Las métricas que llegan por OTLP al Azure Monitor workspace conservan los nombres de OpenTelemetry, con puntos.
+En PromQL van entre comillas: `sum by (product) ({"contoso.orders.created"})`. Son deltas por intervalo de
+exportación (1 minuto) e histogramas nativos, así que se consultan con `histogram_quantile` y `histogram_count`
+directamente, sin `rate()`.
+
 ## Costos aproximados
 
 Estimaciones con precios de lista en dólares para Central US. Confírmalas en la
@@ -229,6 +234,10 @@ suscripción y no había otro asociado. A mano:
 ```bash
 az rest --method put --url "https://management.azure.com/subscriptions/<SUB_ID>/providers/Microsoft.Monitor/settings/default?api-version=2025-06-03-preview" --body '{"properties":{"defaultAzureMonitorWorkspace":"<AMW_RESOURCE_ID>"}}'
 ```
+
+**No puedo abrir Key Vault, los blobs o la base de datos desde mi equipo.** Es por diseño: esos tres servicios
+no tienen acceso público y solo la API los alcanza por private endpoints. `scripts/chaos.sh` no lo necesita
+porque usa la copia local de la llave.
 
 **Una política bloquea el despliegue.** La plantilla ya despliega SQL, Storage y Key Vault sin acceso público y
 sin llaves. Si tu organización exige algo más (por ejemplo zonas de disponibilidad o CMK), ajusta el módulo en
