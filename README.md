@@ -6,6 +6,7 @@ Demo lista para clientes que se aprovisiona con un solo `azd up` (de 10 a 15 min
 que tú inyectas en vivo.
 
 - **Guion de 20 minutos:** [docs/GUION-DEMO.md](docs/GUION-DEMO.md)
+- **Consultas KQL para mostrar en Log Analytics:** [docs/CONSULTAS-KQL.md](docs/CONSULTAS-KQL.md)
 - **Prompt con el que se generó (validado):** [docs/PROMPT.md](docs/PROMPT.md)
 
 ## Qué vas a mostrar
