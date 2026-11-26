@@ -24,7 +24,7 @@ azd up
 ```
 
 Esto mantiene SQL despierto (unos USD 6 más al día). Si aprovisionas el mismo día, la demo funciona igual: las
-alertas gemelas de umbral estático disparan en 2 a 5 minutos y la banda dinámica se enseña en el portal.
+alertas gemelas de umbral estático disparan en 3 a 6 minutos y la banda dinámica se enseña en el portal.
 
 ### 30 minutos antes
 
@@ -70,23 +70,28 @@ dashboards prebuilt de Azure que trae Managed Grafana.
 ./scripts/chaos.sh latency
 ```
 
-Cada consulta SQL tarda ahora de 2 a 4 segundos (un `WAITFOR` real en la base de datos). Vuelve a Grafana:
+Cada consulta SQL tarda ahora de 2 a 4 segundos (un `WAITFOR` real en la base de datos). La alerta tarda unos
+6 minutos en disparar: inyecta la falla en cuanto cierres el acto 1 y usa este acto para llenar ese tiempo.
+Vuelve a Grafana:
 
 - La anotación roja marca el momento exacto del cambio.
 - La latencia p95 sube; en **Dependencies** se ve que la culpable es SQL y no Storage ni la app.
 
-Variante si quieres errores en vez de lentitud: `./scripts/chaos.sh errors` (30% de HTTP 500 con excepción) o
-`./scripts/chaos.sh dependency` (Storage devuelve 404 y la API responde 502).
+Variantes: `./scripts/chaos.sh errors` (30% de HTTP 500 con excepción; la alerta dispara en unos 3 minutos, úsala
+si vas corto de tiempo) o `./scripts/chaos.sh dependency` (Storage devuelve 404 y la API responde 502; en
+**Dependencies** la falla aparece en `Azure blob` y en el dashboard 2 los logs de Storage muestran el 404).
 
 ## Acto 3. La alerta dispara (3 min)
 
 Portal de Azure, **Alerts** del resource group.
 
-- `contoso-orders-response-time-static` dispara en 2 a 5 minutos.
+- `contoso-orders-response-time-static` dispara unos 6 minutos después de inyectar `latency` y se resuelve sola
+  unos 7 minutos después de apagar la falla.
 - Abre `contoso-orders-response-time-dynamic`: enseña la **banda de dynamic thresholds**. Azure Monitor aprende
   el patrón de la métrica (hora del día, día de la semana) y no hay que adivinar umbrales. Con 3 días de historia
   esta regla es la que dispara.
-- Si usaste `errors`: también dispara `contoso-orders-exception-rate`, una alerta de logs escrita en KQL.
+- Si usaste `errors`: disparan `contoso-orders-failed-requests-static` (unos 3 minutos) y
+  `contoso-orders-exception-rate` (unos 4 minutos), una alerta de logs escrita en KQL.
 - Menciona Failure Anomalies (smart detection): detecta subidas anómalas de fallas sin configurar nada.
 
 ## Acto 4. El Observability Agent investiga (5 min)
@@ -97,7 +102,9 @@ Azure Monitor, correlaciona alertas, métricas, logs, trazas y cambios, y devuel
 - La primera vez pide un Azure Monitor Workspace para guardar los issues: el hook de `azd` ya asoció la
   suscripción, así que no debe preguntar.
 - Enseña el resumen, las hipótesis, la evidencia (la dependencia SQL lenta) y la línea de tiempo.
-- Con `ENABLE_OBSERVABILITY_AGENT=true` (preview) el issue ya existe: el agente agrupó las alertas solo.
+- Con `ENABLE_OBSERVABILITY_AGENT=true` (preview) el issue ya existe en **Azure Monitor > Issues**: el agente
+  agrupó las alertas solo. En la validación creó «Contoso Orders API exception rate elevated» (Sev2) sin
+  intervención.
 
 ### Prompts para el Observability Agent
 
@@ -149,6 +156,17 @@ Di: *"El dashboard ya no es solo para humanos. El mismo acceso gobernado sirve a
 
 Cierre: *"Detectamos, correlacionamos, investigamos y resolvimos sin salir de Azure Monitor, y sabemos cuánto
 cuesta observarlo."*
+
+## Tiempos medidos
+
+Validación del 26 de noviembre de 2026 en Central US, con `./scripts/traffic.sh` a 3 requests por segundo:
+
+| Falla | Efecto medido | Alerta | Tiempo hasta disparar |
+|---|---|---|---|
+| `latency` | Promedio 2.6 s, p95 4.0 s, sin errores | `response-time-static` | 6 min |
+| `errors` | 25% de los requests con HTTP 500 | `failed-requests-static` | 2.5 min |
+| `errors` | Excepción `InventoryReservationError` | `exception-rate` (KQL) | 4 min |
+| `dependency` | 56% de los requests con HTTP 502 | `failed-requests-static` | ya disparada |
 
 ## Plan B
 

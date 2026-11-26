@@ -394,7 +394,7 @@
           },
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "AppDependencies | where $__timeFilter(TimeGenerated) | summarize Failed = sumif(ItemCount, Success == false)",
+            "query": "AppDependencies | where $__timeFilter(TimeGenerated) | where DependencyType != 'InProc' | extend IsFailed = Success == false or toint(ResultCode) >= 400 | summarize Failed = sumif(ItemCount, IsFailed)",
             "resources": [
               "__LAW_ID__"
             ],
@@ -853,7 +853,7 @@
           },
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "AppDependencies | where $__timeFilter(TimeGenerated) | summarize p95 = percentile(DurationMs, 95) by bin(TimeGenerated, $__interval), DependencyType | order by TimeGenerated asc",
+            "query": "AppDependencies | where $__timeFilter(TimeGenerated) | where DependencyType != 'InProc' | extend IsFailed = Success == false or toint(ResultCode) >= 400 | summarize p95 = percentile(DurationMs, 95) by bin(TimeGenerated, $__interval), DependencyType | order by TimeGenerated asc",
             "resources": [
               "__LAW_ID__"
             ],
@@ -919,7 +919,7 @@
           },
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "AppDependencies | where $__timeFilter(TimeGenerated) | summarize Failed = sumif(ItemCount, Success == false) by bin(TimeGenerated, $__interval), DependencyType | order by TimeGenerated asc",
+            "query": "AppDependencies | where $__timeFilter(TimeGenerated) | where DependencyType != 'InProc' | extend IsFailed = Success == false or toint(ResultCode) >= 400 | summarize Failed = sumif(ItemCount, IsFailed) by bin(TimeGenerated, $__interval), DependencyType | order by TimeGenerated asc",
             "resources": [
               "__LAW_ID__"
             ],
@@ -985,7 +985,7 @@
           },
           "queryType": "Azure Log Analytics",
           "azureLogAnalytics": {
-            "query": "AppDependencies | where $__timeFilter(TimeGenerated) | summarize Calls = sum(ItemCount), Failed = sumif(ItemCount, Success == false), ['Avg ms'] = round(avg(DurationMs), 1), ['p95 ms'] = round(percentile(DurationMs, 95), 1) by Type = DependencyType, Target | extend ['Failure %'] = round(100.0 * Failed / Calls, 2) | order by Calls desc",
+            "query": "AppDependencies | where $__timeFilter(TimeGenerated) | where DependencyType != 'InProc' | extend IsFailed = Success == false or toint(ResultCode) >= 400 | summarize Calls = sum(ItemCount), Failed = sumif(ItemCount, IsFailed), ['Avg ms'] = round(avg(DurationMs), 1), ['p95 ms'] = round(percentile(DurationMs, 95), 1) by Type = DependencyType, Target | extend ['Failure %'] = round(100.0 * Failed / Calls, 2) | order by Calls desc",
             "resources": [
               "__LAW_ID__"
             ],
