@@ -27,3 +27,20 @@ cat <<EOF
          docs/GUION-DEMO.md             the 20-minute demo script
 
 EOF
+
+if [ "${ARC_ENABLED:-false}" = "true" ]; then
+  first_server=$(printf '%s' "${ARC_LINUX_SERVERS:-} ${ARC_WINDOWS_SERVERS:-}" | awk '{print $1}')
+  cat <<EOF
+  Azure Arc (simulated on-premises servers)
+  ---------------------------------------------------------------------------
+  Servers             ${ARC_LINUX_SERVERS:-} ${ARC_WINDOWS_SERVERS:-}
+  One server          ${PORTAL}${RG_ID}/providers/Microsoft.HybridCompute/machines/${first_server}/overview
+  Policy compliance   ${PORTAL}${RG_ID}/policies
+  Grafana dashboard   ${GRAFANA_ENDPOINT:-n/a}/d/azmon-hybrid
+  ---------------------------------------------------------------------------
+  Next:  ./scripts/arc-chaos.sh status          connection status of every server
+         ./scripts/arc-chaos.sh cpu <server>    saturate the CPU of a server
+         ./scripts/arc-patch.sh status          pending updates per server
+
+EOF
+fi

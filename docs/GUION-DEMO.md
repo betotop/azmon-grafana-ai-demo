@@ -157,6 +157,139 @@ Di: *"El dashboard ya no es solo para humanos. El mismo acceso gobernado sirve a
 Cierre: *"Detectamos, correlacionamos, investigamos y resolvimos sin salir de Azure Monitor, y sabemos cuánto
 cuesta observarlo."*
 
+## Módulo híbrido: Azure Arc (10 minutos, opcional)
+
+Requiere `ENABLE_ARC=true`. Puedes presentarlo después del acto 7 o como demo independiente.
+
+**Historia:** Contoso todavía opera servidores en dos datacenters, Monterrey y Ciudad de México: un servidor web
+y una base de datos en Linux, un servidor de aplicaciones y uno de archivos en Windows. No están en Azure, pero
+se operan desde Azure.
+
+**Mensaje para el cliente:** Azure Arc proyecta cada servidor como un recurso de Azure. A partir de ahí usas lo
+mismo que en la nube: tags, RBAC, Azure Policy, Azure Update Manager, Azure Monitor y Grafana. El servidor solo
+necesita salida HTTPS; no hay VPN ni puertos de entrada.
+
+En la demo los servidores son VMs de Azure reconfiguradas para comportarse como máquinas externas (sin guest
+agent y sin servicio de metadatos). Dilo con transparencia: el agente, los datos y la experiencia son los mismos
+que en un servidor físico o en VMware.
+
+### Preparación
+
+- **Un día antes** (mínimo una hora antes): activa el módulo y aprovisiona. La primera evaluación de Azure Policy
+  tarda hasta 30 minutos y la de updates unos minutos.
+
+  ```bash
+  azd env set ENABLE_ARC true
+  ```
+
+  ```bash
+  azd provision
+  ```
+
+- Si apagaste los servidores para no pagar cómputo, enciéndelos 15 minutos antes:
+
+  ```bash
+  ./scripts/arc-chaos.sh online all
+  ```
+
+- Confirma que todos están `Connected`:
+
+  ```bash
+  ./scripts/arc-chaos.sh status
+  ```
+
+- Abre en pestañas: el resource group en el portal filtrado por **Machine - Azure Arc**, uno de los servidores,
+  **Policies** del resource group y el dashboard **5. Hybrid - Azure Arc servers** de Grafana.
+
+### Acto H1. Inventario: el datacenter como recursos de Azure (2 min)
+
+Portal de Azure, **Azure Arc > Machines** o el resource group.
+
+- Cuatro servidores con su sistema operativo, versión, fabricante, núcleos y memoria, reportados por el agente.
+- Tags `Datacenter`, `City` y `Workload`: la misma taxonomía que usas en la nube, ahora sobre hardware propio.
+- Dashboard 5, fila **Inventory**: los mismos datos consultados con Azure Resource Graph.
+
+Di: *"Para conectarlos no abrí ningún puerto. El agente solo inicia conexiones de salida por HTTPS."*
+
+### Acto H2. Observabilidad on-prem con las mismas herramientas (3 min)
+
+Al terminar el acto H1 lanza el incidente, porque la alerta tarda unos 4 minutos:
+
+```bash
+./scripts/arc-chaos.sh cpu dc1-lnx-web01
+```
+
+Dura 10 minutos; `./scripts/arc-chaos.sh stop dc1-lnx-web01` lo termina antes. Funciona igual con un servidor
+Windows. Lanza un solo incidente por servidor a la vez.
+
+Dashboard 5:
+
+- **Performance**: CPU, memoria, disco y red con PromQL. Son métricas OpenTelemetry del sistema operativo que el
+  Azure Monitor Agent envía al mismo Azure Monitor workspace donde están las métricas de la API.
+- **Logs**: syslog de Linux y eventos de Windows en el mismo Log Analytics, consultados con KQL.
+- La anotación naranja marca el inicio del incidente y la serie de `dc1-lnx-web01` llega a 100% en unos
+  3 minutos.
+- Portal, **Alerts**: `onprem-server-cpu-high` dispara unos 4 minutos después de lanzar el incidente y se
+  resuelve sola unos 7 minutos después de terminarlo. Es una regla de Prometheus sobre el Azure Monitor
+  workspace, así que el recurso afectado es el workspace y el servidor viene en la etiqueta
+  `microsoft.resourceid`. El Observability Agent la puede investigar igual que una alerta de la API.
+
+Variante: `./scripts/arc-chaos.sh offline dc2-lnx-db01` apaga el servidor. La alerta
+`onprem-server-heartbeat-lost` dispara en unos 8 minutos con el servidor Arc como recurso afectado, y su estado
+pasa a `Disconnected` a los 13 minutos. Es lenta para hacerla en vivo: lánzala antes de empezar si la quieres
+enseñar. `online` lo enciende y se reconecta solo en unos 6 minutos.
+
+### Acto H3. Actualizaciones con Azure Update Manager (2 min)
+
+Portal, el servidor > **Updates**, o **Azure Update Manager**.
+
+- Updates pendientes por clasificación en Linux y Windows, en una sola vista. La evaluación periódica corre
+  cada 24 horas.
+- **Schedules**: `mc-onprem-...` instala updates críticos y de seguridad cada domingo. Usa un **dynamic scope**:
+  cualquier servidor Arc que se conecte al resource group hereda el schedule.
+- Dashboard 5, fila **Update management**: pendientes por servidor, detalle e historial.
+
+```bash
+./scripts/arc-patch.sh status
+```
+
+Para instalar bajo demanda (el servidor reinicia si un update lo pide):
+
+```bash
+./scripts/arc-patch.sh install dc1-lnx-web01
+```
+
+En la validación instaló 28 updates de seguridad y reinició el servidor en 18 minutos. No cabe en la demo:
+lánzalo antes en un servidor y enseña el resultado en **History**, y deja otro con updates pendientes.
+
+### Acto H4. Gobierno con Azure Policy (2 min)
+
+Portal, resource group > **Policies**.
+
+- Seis asignaciones `On-prem: ...` con políticas integradas. Unas cumplen (agente de monitoreo instalado,
+  evaluación periódica de updates) y otras no.
+- Abre **Windows servers meet the Azure compute security baseline**, el servidor no conforme y su detalle: la
+  lista de configuraciones del sistema operativo que fallan, con el valor esperado y el encontrado. Esa
+  auditoría (machine configuration) corre dentro del servidor a través del agente de Arc.
+- Dashboard 5, fila **Governance**: cumplimiento por política y las configuraciones que fallan.
+
+Di: *"Es la misma definición de política para una VM de Azure y para un servidor en tu datacenter. Con efectos
+Modify o DeployIfNotExists la política además corrige: instala el agente, asocia la regla de recolección o
+activa la evaluación de updates en cada servidor nuevo."*
+
+### Acto H5. Operación remota sin VPN (1 min)
+
+- El incidente del acto H2 se inyectó con el **run command** de Azure Arc: un script ejecutado en un servidor
+  on-prem con permisos de Azure RBAC, sin credenciales locales y sin puerto abierto.
+- Menciona lo que no está en la plantilla: SSH por Arc (`az ssh arc`), Windows Admin Center, Microsoft Defender
+  for Servers, Extended Security Updates y SQL Server habilitado por Arc.
+
+### Prompts para el agente vía Grafana MCP
+
+1. `¿Qué servidores on-prem están conectados a Azure Arc y cuál tiene más updates de seguridad pendientes?`
+2. `Con PromQL sobre el Azure Monitor Workspace, ¿qué servidor on-prem tuvo el CPU más alto en la última hora?`
+3. `Resume los errores de syslog y de eventos de Windows de los servidores on-prem en las últimas 3 horas.`
+
 ## Tiempos medidos
 
 Validación del 26 de noviembre de 2026 en Central US, con `./scripts/traffic.sh` a 3 requests por segundo:
@@ -167,6 +300,24 @@ Validación del 26 de noviembre de 2026 en Central US, con `./scripts/traffic.sh
 | `errors` | 25% de los requests con HTTP 500 | `failed-requests-static` | 2.5 min |
 | `errors` | Excepción `InventoryReservationError` | `exception-rate` (KQL) | 4 min |
 | `dependency` | 56% de los requests con HTTP 502 | `failed-requests-static` | ya disparada |
+
+Módulo híbrido, validación del 30 de noviembre de 2026 en Central US con 2 servidores Linux y 2 Windows:
+
+| Paso | Tiempo medido |
+|---|---|
+| Servidores Windows conectados a Azure Arc desde que arranca el hook | 4 min |
+| Servidores Linux conectados a Azure Arc | 2 min 15 s |
+| Azure Monitor Agent instalado y data collection rule asociada (los 4) | 3 min 30 s |
+| Primera evaluación de updates completa | 2 min |
+| Primeros heartbeats y logs en Log Analytics | 6 a 8 min después de instalar el agente |
+| Primeras métricas en PromQL | unos 5 min después de asociar la regla |
+| `arc-chaos.sh cpu`: CPU en 100% | 3 min |
+| `arc-chaos.sh cpu`: alerta `onprem-server-cpu-high` | 4 min 23 s |
+| `azd provision` repetido con los servidores ya conectados | 3 min 52 s |
+| `arc-chaos.sh offline`: alerta `onprem-server-heartbeat-lost` | 8 min 22 s |
+| `arc-chaos.sh offline`: estado `Disconnected` en Azure Arc | 13 min |
+| `arc-chaos.sh online`: servidor reconectado | 5 min 38 s |
+| `arc-patch.sh install`: 28 updates de seguridad en Ubuntu 22.04, con reinicio | 18 min |
 
 ## Plan B
 
@@ -181,6 +332,10 @@ Validación del 26 de noviembre de 2026 en Central US, con `./scripts/traffic.sh
 | Los primeros requests fallan o tardan | La base de datos serverless estaba pausada; se reanuda en cerca de un minuto. Por eso el tráfico se lanza 30 minutos antes |
 | Grafana pide permisos | Entra con la cuenta del tenant donde desplegaste; el rol Grafana Admin tarda unos minutos en propagarse |
 | El modo `errors` no genera suficientes fallas | Sube el tráfico: `./scripts/traffic.sh 10 6` |
+| Un servidor on-prem aparece `Disconnected` | Estaba apagado: `./scripts/arc-chaos.sh online <servidor>` y espera 3 minutos. Si nunca se conectó, `./scripts/arc-onboard.sh` lo reintenta |
+| Policy muestra `Not started` en los servidores | La primera evaluación tarda hasta 30 minutos. Para forzarla: `az policy state trigger-scan --resource-group <rg>` |
+| No hay updates pendientes | La imagen estaba recién parchada. Ejecuta `./scripts/arc-patch.sh assess` y enseña el historial y el schedule |
+| Los paneles PromQL del dashboard 5 están vacíos | Las métricas tardan unos 10 minutos en llegar después de asociar la data collection rule |
 
 ## Estado de las funciones (noviembre de 2026)
 
@@ -194,3 +349,8 @@ Validación del 26 de noviembre de 2026 en Central US, con `./scripts/traffic.sh
 | Azure Monitor issues | La documentación aún lo marca preview en algunas páginas | Incluido; las investigaciones consumen créditos |
 | Observability Agent: operación autónoma (recurso) | **Preview** | Créditos si investiga solo |
 | Azure SRE Agent dentro de Managed Grafana | **Preview** (no incluido en la plantilla) | Aparte |
+| Azure Arc-enabled servers (plano de control, inventario, tags) | GA | Sin costo |
+| Métricas OpenTelemetry del sistema operativo (VM insights) en Arc | GA | Las métricas por defecto no cobran ingesta |
+| Azure Update Manager en servidores Arc | GA | USD 5 por servidor al mes; incluido con Defender for Servers Plan 2 |
+| Machine configuration (Azure Policy) en servidores Arc | GA | USD 6 por servidor al mes; incluido con Defender for Servers Plan 2 |
+| Run command en servidores Arc | **Preview** | Sin costo |

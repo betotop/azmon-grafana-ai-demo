@@ -61,6 +61,32 @@ param enableObservabilityAgent bool = false
 @description('Only with enableObservabilityAgent. true makes the agent run billable deep investigations automatically on the issues it creates.')
 param observabilityAgentAutoInvestigate bool = false
 
+@description('OPTIONAL (extra cost): simulated on-premises servers connected with Azure Arc, with monitoring, Azure Update Manager and Azure Policy.')
+param enableArc bool = false
+
+@minValue(0)
+@maxValue(2)
+@description('Only with enableArc. Number of Linux servers (Ubuntu 22.04 and 24.04).')
+param arcLinuxServerCount int = 2
+
+@minValue(0)
+@maxValue(2)
+@description('Only with enableArc. Number of Windows servers (Windows Server 2022 and 2025).')
+param arcWindowsServerCount int = 2
+
+@description('Only with enableArc. VM size of the Linux servers. scripts/preflight.sh picks one that the subscription allows in the region.')
+param arcLinuxVmSize string = 'Standard_B2als_v2'
+
+@description('Only with enableArc. VM size of the Windows servers (8 GB of memory recommended).')
+param arcWindowsVmSize string = 'Standard_B2as_v2'
+
+@description('Only with enableArc. Space-separated names of the servers already connected to Azure Arc. scripts/preflight.sh fills it in so their VMs are not deployed again.')
+param arcOnboardedServers string = ''
+
+@secure()
+@description('Only with enableArc. Local administrator password of the simulated servers. Random per deployment and not stored anywhere: the servers are managed through Azure Arc.')
+param arcAdminPassword string = 'Aa1-${newGuid()}'
+
 @description('Grafana major version of the Azure Managed Grafana workspace.')
 param grafanaMajorVersion string = '12'
 
@@ -365,6 +391,108 @@ module observabilityAgent 'modules/observability-agent.bicep' = if (enableObserv
   }
 }
 
+// Simulated on-premises servers connected with Azure Arc. The VMs that play the role of
+// the hardware live in their own resource group; the Arc-enabled servers show up in the
+// main one, next to the rest of the demo.
+var arcLinuxFleet = [
+  {
+    name: 'dc1-lnx-web01'
+    image: {
+      publisher: 'Canonical'
+      offer: '0001-com-ubuntu-server-jammy'
+      sku: '22_04-lts-gen2'
+    }
+    tags: {
+      Datacenter: 'MTY-DC1'
+      City: 'Monterrey'
+      Workload: 'web'
+      Environment: 'Production'
+    }
+  }
+  {
+    name: 'dc2-lnx-db01'
+    image: {
+      publisher: 'Canonical'
+      offer: 'ubuntu-24_04-lts'
+      sku: 'server'
+    }
+    tags: {
+      Datacenter: 'CDMX-DC2'
+      City: 'CDMX'
+      Workload: 'database'
+      Environment: 'Production'
+    }
+  }
+]
+var arcWindowsFleet = [
+  {
+    name: 'dc1-win-app01'
+    image: {
+      publisher: 'MicrosoftWindowsServer'
+      offer: 'WindowsServer'
+      sku: '2022-datacenter-g2'
+    }
+    tags: {
+      Datacenter: 'MTY-DC1'
+      City: 'Monterrey'
+      Workload: 'application'
+      Environment: 'Production'
+    }
+  }
+  {
+    name: 'dc2-win-file01'
+    image: {
+      publisher: 'MicrosoftWindowsServer'
+      offer: 'WindowsServer'
+      sku: '2025-datacenter-g2'
+    }
+    tags: {
+      Datacenter: 'CDMX-DC2'
+      City: 'CDMX'
+      Workload: 'file'
+      Environment: 'Production'
+    }
+  }
+]
+var arcLinuxServers = take(arcLinuxFleet, arcLinuxServerCount)
+var arcWindowsServers = take(arcWindowsFleet, arcWindowsServerCount)
+
+resource onpremRg 'Microsoft.Resources/resourceGroups@2024-03-01' = if (enableArc) {
+  name: 'rg-${environmentName}-onprem'
+  location: location
+  tags: tags
+}
+
+module arcDatacenter 'modules/arc-datacenter.bicep' = if (enableArc) {
+  scope: onpremRg
+  name: 'arc-datacenter'
+  params: {
+    location: location
+    tags: tags
+    base: base
+    linuxServers: arcLinuxServers
+    windowsServers: arcWindowsServers
+    linuxVmSize: arcLinuxVmSize
+    windowsVmSize: arcWindowsVmSize
+    skipServers: empty(arcOnboardedServers) ? [] : split(arcOnboardedServers, ' ')
+    adminPassword: arcAdminPassword
+  }
+}
+
+module arc 'modules/arc.bicep' = if (enableArc) {
+  scope: rg
+  name: 'arc'
+  params: {
+    location: location
+    tags: tags
+    base: base
+    logAnalyticsId: monitoring.outputs.logAnalyticsId
+    monitorWorkspaceId: monitoring.outputs.monitorWorkspaceId
+    actionGroupId: monitoring.outputs.actionGroupId
+    onboardingPrincipalId: arcDatacenter!.outputs.onboardingIdentityPrincipalId
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Outputs (azd stores them in the environment; none of them is a secret)
 // ---------------------------------------------------------------------------
@@ -403,3 +531,11 @@ output OPENAI_ACCOUNT_ID string = enableOpenAI ? openAi!.outputs.id : ''
 output AKS_NAME string = enableAks ? aks!.outputs.name : ''
 output LOAD_TESTING_NAME string = enableLoadTesting ? loadTesting!.outputs.name : ''
 output OBSERVABILITY_AGENT_NAME string = enableObservabilityAgent ? observabilityAgent!.outputs.name : ''
+
+output ARC_ENABLED bool = enableArc
+output ARC_ONPREM_RESOURCE_GROUP string = enableArc ? onpremRg!.name : ''
+output ARC_LINUX_SERVERS string = enableArc ? join(arcDatacenter!.outputs.linuxServerNames, ' ') : ''
+output ARC_WINDOWS_SERVERS string = enableArc ? join(arcDatacenter!.outputs.windowsServerNames, ' ') : ''
+output ARC_ONBOARDING_CLIENT_ID string = enableArc ? arcDatacenter!.outputs.onboardingIdentityClientId : ''
+output ARC_DATA_COLLECTION_RULE_ID string = enableArc ? arc!.outputs.dataCollectionRuleId : ''
+output ARC_MAINTENANCE_CONFIGURATION_NAME string = enableArc ? arc!.outputs.maintenanceConfigurationName : ''

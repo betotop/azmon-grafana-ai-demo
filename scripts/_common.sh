@@ -30,3 +30,25 @@ require() {
 monitor_settings_url() {
   echo "https://management.azure.com/subscriptions/${AZURE_SUBSCRIPTION_ID}/providers/Microsoft.Monitor/settings/default?api-version=${MONITOR_SETTINGS_API}"
 }
+
+# --- Azure Arc-enabled servers -------------------------------------------------
+ARC_API="2026-09-01"
+
+arc_machine_url() { # arc_machine_url <server>
+  echo "https://management.azure.com/subscriptions/${AZURE_SUBSCRIPTION_ID}/resourceGroups/${AZURE_RESOURCE_GROUP}/providers/Microsoft.HybridCompute/machines/$1"
+}
+
+arc_status() { # arc_status <server>  -> Connected | Disconnected | (empty when it does not exist)
+  az rest --method get --url "$(arc_machine_url "$1")?api-version=${ARC_API}" --query properties.status -o tsv 2>/dev/null || true
+}
+
+arc_os() { # arc_os <server>  -> linux | windows | (empty when it is not a server of the demo)
+  case " ${ARC_LINUX_SERVERS:-} " in *" $1 "*) echo linux; return ;; esac
+  case " ${ARC_WINDOWS_SERVERS:-} " in *" $1 "*) echo windows; return ;; esac
+  echo ""
+}
+
+require_arc() {
+  [ "${ARC_ENABLED:-false}" = "true" ] || fail "Azure Arc is not enabled in this environment. Run: azd env set ENABLE_ARC true && azd provision"
+  require AZURE_SUBSCRIPTION_ID AZURE_RESOURCE_GROUP AZURE_LOCATION ARC_ONPREM_RESOURCE_GROUP
+}

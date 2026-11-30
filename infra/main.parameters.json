@@ -18,6 +18,12 @@
     "enableLoadTesting": { "value": "${ENABLE_LOAD_TESTING=false}" },
     "enableObservabilityAgent": { "value": "${ENABLE_OBSERVABILITY_AGENT=false}" },
     "observabilityAgentAutoInvestigate": { "value": "${OBSERVABILITY_AGENT_AUTO_INVESTIGATE=false}" },
+    "enableArc": { "value": "${ENABLE_ARC=false}" },
+    "arcLinuxServerCount": { "value": "${ARC_LINUX_SERVER_COUNT=2}" },
+    "arcWindowsServerCount": { "value": "${ARC_WINDOWS_SERVER_COUNT=2}" },
+    "arcLinuxVmSize": { "value": "${ARC_LINUX_VM_SIZE=Standard_B2als_v2}" },
+    "arcWindowsVmSize": { "value": "${ARC_WINDOWS_VM_SIZE=Standard_B2as_v2}" },
+    "arcOnboardedServers": { "value": "${ARC_ONBOARDED_SERVERS=}" },
     "grafanaMajorVersion": { "value": "${GRAFANA_MAJOR_VERSION=12}" },
     "openAiModelName": { "value": "${OPENAI_MODEL_NAME=gpt-5.4-mini}" },
     "openAiModelVersion": { "value": "${OPENAI_MODEL_VERSION=2026-03-17}" }

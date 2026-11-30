@@ -1,0 +1,1588 @@
+{
+  "uid": "azmon-hybrid",
+  "title": "5. Hybrid - Azure Arc servers",
+  "description": "On-premises servers connected with Azure Arc: inventory, guest metrics, logs, updates and policy compliance.",
+  "tags": [
+    "azmon-ai-demo"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "timezone": "browser",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "datasource": {
+          "type": "grafana-azure-monitor-datasource",
+          "uid": "__AZMON_DS_UID__"
+        },
+        "enable": true,
+        "iconColor": "red",
+        "name": "Chaos (fault injection)",
+        "target": {
+          "refId": "Anno",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "AppTraces | where $__timeFilter(TimeGenerated) | where Message startswith 'chaos mode changed' | project TimeGenerated, Text = Message",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "table"
+          }
+        }
+      },
+      {
+        "datasource": {
+          "type": "grafana-azure-monitor-datasource",
+          "uid": "__AZMON_DS_UID__"
+        },
+        "enable": true,
+        "iconColor": "orange",
+        "name": "On-premises incidents",
+        "target": {
+          "refId": "Anno",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "union isfuzzy=true (Syslog | where $__timeFilter(TimeGenerated) | where ProcessName == 'arc-demo' | project TimeGenerated, Computer, Message = SyslogMessage), (Event | where $__timeFilter(TimeGenerated) | where Source == 'arc-demo' | project TimeGenerated, Computer, Message = RenderedDescription) | where Message has 'chaos' | project TimeGenerated, Text = strcat(Computer, ': ', Message)",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "table"
+          }
+        }
+      }
+    ]
+  },
+  "templating": {
+    "list": []
+  },
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [
+        "azmon-ai-demo"
+      ],
+      "targetBlank": false,
+      "title": "Demo dashboards",
+      "type": "dashboards"
+    }
+  ],
+  "panels": [
+    {
+      "id": 501,
+      "type": "row",
+      "title": "Inventory: every on-premises server is an Azure resource (Azure Resource Graph)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 502,
+      "type": "stat",
+      "title": "Servers connected",
+      "description": "Azure Arc-enabled servers whose agent is reporting.",
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "resources | where type =~ 'microsoft.hybridcompute/machines' and resourceGroup =~ '__RESOURCE_GROUP__' | summarize Connected = countif(properties.status =~ 'Connected')",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 503,
+      "type": "stat",
+      "title": "Servers disconnected",
+      "description": "The agent stopped reporting (server down or network cut).",
+      "gridPos": {
+        "x": 4,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "resources | where type =~ 'microsoft.hybridcompute/machines' and resourceGroup =~ '__RESOURCE_GROUP__' | summarize Disconnected = countif(properties.status !~ 'Connected')",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 504,
+      "type": "stat",
+      "title": "Pending critical and security updates",
+      "description": "Azure Update Manager assessment of the on-premises servers.",
+      "gridPos": {
+        "x": 8,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "patchassessmentresources | where type =~ 'microsoft.hybridcompute/machines/patchassessmentresults' | where resourceGroup =~ '__RESOURCE_GROUP__' | extend c = properties.availablePatchCountByClassification | summarize Pending = sum(coalesce(toint(c.critical), 0) + coalesce(toint(c.security), 0))",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 20
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 505,
+      "type": "stat",
+      "title": "Servers pending restart",
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "patchassessmentresources | where type =~ 'microsoft.hybridcompute/machines/patchassessmentresults' | where resourceGroup =~ '__RESOURCE_GROUP__' | extend c = properties.availablePatchCountByClassification | summarize Pending = countif(tobool(properties.rebootPending))",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 506,
+      "type": "stat",
+      "title": "Non-compliant policy checks",
+      "description": "Azure Policy evaluations of the on-premises servers that are not compliant.",
+      "gridPos": {
+        "x": 16,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "policyresources | where type =~ 'microsoft.policyinsights/policystates' | where tostring(properties.policyAssignmentName) startswith 'onprem-' | where tostring(properties.resourceGroup) =~ '__RESOURCE_GROUP__' | extend Policy = tostring(properties.policyAssignmentName), State = tostring(properties.complianceState), Server = tostring(split(tostring(properties.resourceId), '/')[8]) | summarize NonCompliant = countif(State =~ 'NonCompliant')",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 507,
+      "type": "stat",
+      "title": "Failed configuration settings",
+      "description": "Operating system settings audited inside the servers by machine configuration.",
+      "gridPos": {
+        "x": 20,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "guestconfigurationresources | where type =~ 'microsoft.guestconfiguration/guestconfigurationassignments' | where resourceGroup =~ '__RESOURCE_GROUP__' and id has '/microsoft.hybridcompute/machines/' | mv-expand r = properties.latestAssignmentReport.resources | summarize Failed = countif(tostring(r.complianceStatus) =~ 'false')",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 508,
+      "type": "table",
+      "title": "Server inventory",
+      "description": "Tags, operating system and hardware reported by the Azure Connected Machine agent.",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines' and resourceGroup =~ '__RESOURCE_GROUP__'\n| project Server = name, Status = tostring(properties.status), OS = tostring(properties.osSku),\n          Version = tostring(properties.osVersion), Datacenter = tostring(tags.Datacenter), City = tostring(tags.City),\n          Workload = tostring(tags.Workload), Agent = tostring(properties.agentVersion),\n          Model = tostring(properties.detectedProperties.model),\n          Cores = tostring(properties.detectedProperties.logicalCoreCount),\n          MemoryGB = tostring(properties.detectedProperties.totalPhysicalMemoryInGigabytes),\n          LastStatusChange = tostring(properties.lastStatusChange)\n| order by Server asc",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Connected": {
+                        "color": "green",
+                        "index": 0
+                      },
+                      "Disconnected": {
+                        "color": "red",
+                        "index": 1
+                      },
+                      "Expired": {
+                        "color": "red",
+                        "index": 2
+                      },
+                      "Error": {
+                        "color": "red",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 509,
+      "type": "row",
+      "title": "Performance: OpenTelemetry guest metrics in the Azure Monitor workspace (PromQL)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "panels": []
+    },
+    {
+      "id": 510,
+      "type": "timeseries",
+      "title": "CPU used by server",
+      "description": "system.cpu.time collected by the Azure Monitor Agent. The alert onprem-server-cpu-high uses this query.",
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROM_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "__PROM_DS_UID__"
+          },
+          "expr": "label_replace(100 * (1 - sum by (\"microsoft.resourceid\") (rate({\"system.cpu.time\", state=\"idle\"}[5m])) / sum by (\"microsoft.resourceid\") (rate({\"system.cpu.time\"}[5m]))), \"server\", \"$1\", \"microsoft.resourceid\", \".*/machines/(.*)\")",
+          "legendFormat": "{{server}}",
+          "range": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "lineInterpolation": "linear",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 511,
+      "type": "timeseries",
+      "title": "Memory used by server",
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROM_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "__PROM_DS_UID__"
+          },
+          "expr": "label_replace(100 * sum by (\"microsoft.resourceid\") ({\"system.memory.usage\", state=\"used\"}) / sum by (\"microsoft.resourceid\") ({\"system.memory.usage\"}), \"server\", \"$1\", \"microsoft.resourceid\", \".*/machines/(.*)\")",
+          "legendFormat": "{{server}}",
+          "range": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "lineInterpolation": "linear",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 512,
+      "type": "timeseries",
+      "title": "Disk space used by server",
+      "description": "Read-write file systems only.",
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROM_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "__PROM_DS_UID__"
+          },
+          "expr": "label_replace(100 * sum by (\"microsoft.resourceid\") ({\"system.filesystem.usage\", state=\"used\", mode=\"rw\"}) / sum by (\"microsoft.resourceid\") ({\"system.filesystem.usage\", mode=\"rw\"}), \"server\", \"$1\", \"microsoft.resourceid\", \".*/machines/(.*)\")",
+          "legendFormat": "{{server}}",
+          "range": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "lineInterpolation": "linear",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 513,
+      "type": "timeseries",
+      "title": "Network traffic by server",
+      "description": "",
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROM_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "__PROM_DS_UID__"
+          },
+          "expr": "label_replace(sum by (\"microsoft.resourceid\") (rate({\"system.network.io\"}[5m])), \"server\", \"$1\", \"microsoft.resourceid\", \".*/machines/(.*)\")",
+          "legendFormat": "{{server}}",
+          "range": true,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true,
+            "lineInterpolation": "linear",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 514,
+      "type": "row",
+      "title": "Logs: syslog and Windows events in Log Analytics (KQL)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      },
+      "panels": []
+    },
+    {
+      "id": 515,
+      "type": "timeseries",
+      "title": "Heartbeats by server",
+      "description": "A gap means the server stopped reporting. The alert onprem-server-heartbeat-lost watches it.",
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "Heartbeat | where $__timeFilter(TimeGenerated) | where ResourceProvider =~ 'Microsoft.HybridCompute' | summarize Heartbeats = count() by bin(TimeGenerated, 5m), Computer | order by TimeGenerated asc",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "time_series"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 2,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": true,
+            "lineInterpolation": "linear",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 516,
+      "type": "timeseries",
+      "title": "Linux: syslog by severity",
+      "description": "",
+      "gridPos": {
+        "x": 8,
+        "y": 30,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "Syslog | where $__timeFilter(TimeGenerated) | summarize Events = count() by bin(TimeGenerated, 5m), SeverityLevel | order by TimeGenerated asc",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "time_series"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 2,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": true,
+            "lineInterpolation": "linear",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 517,
+      "type": "timeseries",
+      "title": "Windows: events by level",
+      "description": "",
+      "gridPos": {
+        "x": 16,
+        "y": 30,
+        "w": 8,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "Event | where $__timeFilter(TimeGenerated) | summarize Events = count() by bin(TimeGenerated, 5m), EventLevelName | order by TimeGenerated asc",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "time_series"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 2,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": true,
+            "lineInterpolation": "linear",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 518,
+      "type": "table",
+      "title": "Latest warnings and errors",
+      "description": "",
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "union isfuzzy=true\n    (Syslog | where $__timeFilter(TimeGenerated) | where SeverityLevel in ('warning', 'err', 'error', 'crit', 'alert', 'emerg')\n     | project TimeGenerated, Computer, OS = 'Linux', Level = SeverityLevel, Source = ProcessName, Message = SyslogMessage),\n    (Event | where $__timeFilter(TimeGenerated) | where EventLevelName in ('Warning', 'Error')\n     | project TimeGenerated, Computer, OS = 'Windows', Level = EventLevelName, Source, Message = RenderedDescription)\n| order by TimeGenerated desc\n| take 50\n| extend Message = substring(Message, 0, 220)",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 519,
+      "type": "row",
+      "title": "Update management: Azure Update Manager (Azure Resource Graph)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      },
+      "panels": []
+    },
+    {
+      "id": 520,
+      "type": "table",
+      "title": "Pending updates by server",
+      "description": "Periodic assessment runs every 24 hours; ./scripts/arc-patch.sh assess runs it now.",
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 10,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "patchassessmentresources | where type =~ 'microsoft.hybridcompute/machines/patchassessmentresults' | where resourceGroup =~ '__RESOURCE_GROUP__' | extend c = properties.availablePatchCountByClassification\n| project Server = tostring(split(id, '/')[8]), OS = tostring(properties.osType), Critical = coalesce(toint(c.critical), 0),\n          Security = coalesce(toint(c.security), 0), Other = coalesce(toint(c.other), 0) + coalesce(toint(c.updates), 0) + coalesce(toint(c.updateRollup), 0) + coalesce(toint(c.featurePack), 0) + coalesce(toint(c.servicePack), 0) + coalesce(toint(c.definition), 0) + coalesce(toint(c.tools), 0), RestartPending = tobool(properties.rebootPending),\n          LastAssessment = tostring(properties.lastModifiedDateTime)\n| order by Server asc",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Critical"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Security"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 521,
+      "type": "table",
+      "title": "Pending updates in detail",
+      "description": "",
+      "gridPos": {
+        "x": 10,
+        "y": 45,
+        "w": 14,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "patchassessmentresources\n| where type =~ 'microsoft.hybridcompute/machines/patchassessmentresults/softwarepatches'\n| where resourceGroup =~ '__RESOURCE_GROUP__'\n| project Server = tostring(split(id, '/')[8]), Update = tostring(properties.patchName),\n          Classification = tostring(properties.classifications[0]), Version = tostring(properties.version),\n          KB = tostring(properties.kbId), Restart = tostring(properties.rebootBehavior)\n| order by Classification asc, Server asc\n| take 300",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 522,
+      "type": "table",
+      "title": "Update runs",
+      "description": "Scheduled runs (maintenance configuration) and on-demand runs of the last 30 days.",
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "patchinstallationresources\n| where type =~ 'microsoft.hybridcompute/machines/patchinstallationresults'\n| where resourceGroup =~ '__RESOURCE_GROUP__'\n| project Started = tostring(properties.startDateTime), Server = tostring(split(id, '/')[8]),\n          Status = tostring(properties.status), StartedBy = tostring(properties.startedBy),\n          Installed = toint(properties.installedPatchCount), Failed = toint(properties.failedPatchCount),\n          Pending = toint(properties.pendingPatchCount), Restart = tostring(properties.rebootStatus),\n          Schedule = tostring(split(tostring(properties.maintenanceRunId), '/')[8])\n| order by Started desc",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 523,
+      "type": "row",
+      "title": "Governance: Azure Policy and machine configuration (Azure Resource Graph)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 59
+      },
+      "panels": []
+    },
+    {
+      "id": 524,
+      "type": "table",
+      "title": "Compliance by policy",
+      "description": "Built-in policies assigned to the resource group of the demo.",
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 9,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "policyresources | where type =~ 'microsoft.policyinsights/policystates' | where tostring(properties.policyAssignmentName) startswith 'onprem-' | where tostring(properties.resourceGroup) =~ '__RESOURCE_GROUP__' | extend Policy = tostring(properties.policyAssignmentName), State = tostring(properties.complianceState), Server = tostring(split(tostring(properties.resourceId), '/')[8])\n| summarize Compliant = countif(State =~ 'Compliant'), NonCompliant = countif(State =~ 'NonCompliant') by Policy\n| order by Policy asc",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "NonCompliant"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 525,
+      "type": "table",
+      "title": "Compliance by server",
+      "description": "",
+      "gridPos": {
+        "x": 9,
+        "y": 60,
+        "w": 15,
+        "h": 8
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "policyresources | where type =~ 'microsoft.policyinsights/policystates' | where tostring(properties.policyAssignmentName) startswith 'onprem-' | where tostring(properties.resourceGroup) =~ '__RESOURCE_GROUP__' | extend Policy = tostring(properties.policyAssignmentName), State = tostring(properties.complianceState), Server = tostring(split(tostring(properties.resourceId), '/')[8])\n| project Server, Policy, State\n| order by Server asc, Policy asc",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "State"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Compliant": {
+                        "color": "green",
+                        "index": 0
+                      },
+                      "NonCompliant": {
+                        "color": "red",
+                        "index": 1
+                      },
+                      "Pending": {
+                        "color": "yellow",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    },
+    {
+      "id": 526,
+      "type": "table",
+      "title": "Operating system settings that fail the audit (machine configuration)",
+      "description": "Each row is a setting checked inside the server by the Azure Arc agent, with the reason it failed.",
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 24,
+        "h": 9
+      },
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "guestconfigurationresources | where type =~ 'microsoft.guestconfiguration/guestconfigurationassignments' | where resourceGroup =~ '__RESOURCE_GROUP__' and id has '/microsoft.hybridcompute/machines/'\n| extend Server = tostring(split(tostring(properties.targetResourceId), '/')[8]), Audit = name\n| mv-expand r = properties.latestAssignmentReport.resources\n| where tostring(r.complianceStatus) =~ 'false'\n| project Server, Audit, Setting = tostring(r.resourceId), Reason = substring(tostring(r.reasons[0].phrase), 0, 260)\n| order by Server asc, Audit asc\n| take 300",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
+    }
+  ]
+}

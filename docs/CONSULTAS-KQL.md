@@ -2,7 +2,8 @@
 
 Consultas listas para ejecutar en **Log Analytics** frente al cliente. Cuentan la misma historia que el
 [guion](GUION-DEMO.md): estado del servicio, diagnóstico de la falla, analítica con machine learning, impacto en el
-negocio, recursos de Azure y costo.
+negocio, recursos de Azure y costo. Las secciones 7 y 8 cubren los servidores on-prem conectados con Azure Arc
+(opcional, `ENABLE_ARC=true`).
 
 **Dónde ejecutarlas:** portal de Azure, el workspace `log-...` del resource group de la demo, sección **Logs**, en
 modo KQL. No uses la vista Logs de Application Insights: ahí las tablas se llaman distinto (`requests` en vez de
@@ -294,4 +295,174 @@ union *
 | summarize Registros = count(), MB = round(sum(_BilledSize) / 1e6, 2) by Tabla = Type
 | extend CostoEstimadoUSD = round(MB / 1000 * 2.30, 4)
 | order by MB desc
+```
+
+
+## 7. Servidores on-prem con Azure Arc
+
+Requieren `ENABLE_ARC=true`. Los servidores on-prem escriben en el mismo workspace que la API: syslog en `Syslog`, eventos de Windows en `Event` y la señal de vida en `Heartbeat`.
+
+### Servidores que reportan: último heartbeat
+
+Una fila por servidor con su sistema operativo y hace cuánto reportó. `Proveedor` vale `Microsoft.HybridCompute`: son servidores Arc, fuera de Azure, que escriben en el mismo workspace que la API.
+
+```kusto
+let periodo = 3h;
+Heartbeat
+| where TimeGenerated > ago(periodo) and ResourceProvider =~ "Microsoft.HybridCompute"
+| summarize UltimoHeartbeat = max(TimeGenerated), Heartbeats = count()
+          by Servidor = Computer, SistemaOperativo = OSName, Proveedor = ResourceProvider, AgenteMonitor = Version
+| extend MinutosSinReportar = datetime_diff("minute", now(), UltimoHeartbeat)
+| order by Servidor asc
+```
+
+### Heartbeats por servidor (gráfica)
+
+Cada servidor envía un heartbeat por minuto. Un hueco es un servidor apagado o sin red; pruébalo con `./scripts/arc-chaos.sh offline dc2-lnx-db01`. La alerta `onprem-server-heartbeat-lost` usa esta señal.
+
+```kusto
+let periodo = 3h;
+Heartbeat
+| where TimeGenerated > ago(periodo) and ResourceProvider =~ "Microsoft.HybridCompute"
+| summarize Heartbeats = count() by bin(TimeGenerated, 5m), Servidor = Computer
+| render timechart with (title = "Heartbeats por servidor on-prem")
+```
+
+### Linux: actividad de syslog por proceso
+
+Qué procesos escriben en syslog y con qué severidad: sesiones, `sudo`, tareas programadas y servicios.
+
+```kusto
+let periodo = 3h;
+Syslog
+| where TimeGenerated > ago(periodo)
+| summarize Eventos = count(), Ejemplo = take_any(substring(SyslogMessage, 0, 100))
+          by Servidor = Computer, Facilidad = Facility, Severidad = SeverityLevel, Proceso = ProcessName
+| order by Eventos desc
+| take 20
+```
+
+### Windows: eventos por origen
+
+Advertencias y errores de los registros System y Application, agrupados por origen e identificador.
+
+```kusto
+let periodo = 3h;
+Event
+| where TimeGenerated > ago(periodo)
+| summarize Eventos = count(), Ejemplo = take_any(substring(RenderedDescription, 0, 100))
+          by Servidor = Computer, Registro = EventLog, Nivel = EventLevelName, Origen = Source, EventID
+| order by Eventos desc
+| take 20
+```
+
+### Windows: servicios que cambiaron de estado
+
+El evento 7036 del Service Control Manager registra cada servicio que arranca o se detiene. Sirve para responder "¿qué servicio se cayó y cuándo?" sin entrar al servidor.
+
+```kusto
+let periodo = 3h;
+Event
+| where TimeGenerated > ago(periodo) and Source == "Service Control Manager" and EventID == 7036
+| parse RenderedDescription with "The " Servicio " service entered the " Estado " state."
+| summarize Cambios = count(), Ultimo = max(TimeGenerated) by Servidor = Computer, Servicio, Estado
+| order by Ultimo desc
+| take 30
+```
+
+### Bitácora de incidentes on-prem
+
+Los scripts de la demo dejan una marca en syslog y en el registro Application cuando conectan un servidor o inyectan un incidente. Linux y Windows en una sola línea de tiempo.
+
+```kusto
+let periodo = 3h;
+union isfuzzy=true
+    (Syslog
+     | where TimeGenerated > ago(periodo) and ProcessName == "arc-demo"
+     | project TimeGenerated, Servidor = Computer, Mensaje = SyslogMessage),
+    (Event
+     | where TimeGenerated > ago(periodo) and Source == "arc-demo"
+     | project TimeGenerated, Servidor = Computer, Mensaje = RenderedDescription)
+| order by TimeGenerated desc
+```
+
+### Ingesta de logs por servidor
+
+Cuánto ingiere cada servidor on-prem y en qué tabla. Las métricas del sistema operativo no aparecen aquí: van al Azure Monitor workspace.
+
+```kusto
+union isfuzzy=true Syslog, Event
+| where TimeGenerated > ago(24h) and _IsBillable == true
+| summarize Registros = count(), MB = round(sum(_BilledSize) / 1e6, 3) by Servidor = Computer, Tabla = Type
+| order by MB desc
+```
+
+
+## 8. Azure Resource Graph: inventario, updates y gobierno
+
+Estas consultas no van en Log Analytics. Ejecútalas en **Azure Resource Graph Explorer** (búscalo en el portal): consultan el estado de los recursos, no su telemetría. Son las mismas que usa el dashboard 5 de Grafana. Cambia el nombre del resource group por el tuyo.
+
+### Inventario de servidores
+
+Cada servidor on-prem con su estado de conexión, sistema operativo, hardware y tags.
+
+```kusto
+resources
+| where type =~ 'microsoft.hybridcompute/machines' and resourceGroup =~ 'rg-<ambiente>'
+| project Servidor = name, Estado = tostring(properties.status), SistemaOperativo = tostring(properties.osSku),
+          Version = tostring(properties.osVersion), Datacenter = tostring(tags.Datacenter),
+          Carga = tostring(tags.Workload), Agente = tostring(properties.agentVersion),
+          Nucleos = tostring(properties.detectedProperties.logicalCoreCount),
+          MemoriaGB = tostring(properties.detectedProperties.totalPhysicalMemoryInGigabytes)
+| order by Servidor asc
+```
+
+### Updates pendientes por servidor
+
+Resultado de la última evaluación de Azure Update Manager.
+
+```kusto
+patchassessmentresources
+| where type =~ 'microsoft.hybridcompute/machines/patchassessmentresults' and resourceGroup =~ 'rg-<ambiente>'
+| extend c = properties.availablePatchCountByClassification
+| project Servidor = tostring(split(id, '/')[8]), SistemaOperativo = tostring(properties.osType),
+          Criticos = coalesce(toint(c.critical), 0), Seguridad = coalesce(toint(c.security), 0),
+          Otros = coalesce(toint(c.other), 0) + coalesce(toint(c.updates), 0) + coalesce(toint(c.updateRollup), 0)
+                + coalesce(toint(c.featurePack), 0) + coalesce(toint(c.servicePack), 0)
+                + coalesce(toint(c.definition), 0) + coalesce(toint(c.tools), 0),
+          ReinicioPendiente = tobool(properties.rebootPending),
+          UltimaEvaluacion = todatetime(properties.lastModifiedDateTime)
+| order by Servidor asc
+```
+
+### Cumplimiento por política
+
+Cuántos servidores cumplen cada política asignada al resource group.
+
+```kusto
+policyresources
+| where type =~ 'microsoft.policyinsights/policystates'
+| where tostring(properties.resourceGroup) =~ 'rg-<ambiente>'
+| where tostring(properties.policyAssignmentName) startswith 'onprem-'
+| summarize Cumplen = countif(tostring(properties.complianceState) =~ 'Compliant'),
+            NoCumplen = countif(tostring(properties.complianceState) =~ 'NonCompliant')
+          by Politica = tostring(properties.policyAssignmentName)
+| order by Politica asc
+```
+
+### Configuraciones del sistema operativo que no cumplen
+
+Cada fila es una configuración auditada dentro del servidor por machine configuration, con la razón por la que falla.
+
+```kusto
+guestconfigurationresources
+| where type =~ 'microsoft.guestconfiguration/guestconfigurationassignments'
+| where resourceGroup =~ 'rg-<ambiente>' and id has '/microsoft.hybridcompute/machines/'
+| extend Servidor = tostring(split(tostring(properties.targetResourceId), '/')[8]), Auditoria = name
+| mv-expand r = properties.latestAssignmentReport.resources
+| where tostring(r.complianceStatus) =~ 'false'
+| project Servidor, Auditoria, Configuracion = tostring(r.resourceId),
+          Razon = substring(tostring(r.reasons[0].phrase), 0, 200)
+| order by Servidor asc, Auditoria asc
+| take 100
 ```
