@@ -260,7 +260,9 @@ Para instalar bajo demanda (el servidor reinicia si un update lo pide):
 ```
 
 En la validación instaló 28 updates de seguridad y reinició el servidor en 18 minutos. No cabe en la demo:
-lánzalo antes en un servidor y enseña el resultado en **History**, y deja otro con updates pendientes.
+lánzalo antes en un servidor y enseña el resultado en **History**, y deja otro con updates pendientes. El
+reinicio deja al servidor más de 5 minutos sin reportar, así que también dispara `onprem-server-heartbeat-lost`:
+sirve para mostrar cómo se correlaciona una ventana de mantenimiento con una alerta.
 
 ### Acto H4. Gobierno con Azure Policy (2 min)
 
