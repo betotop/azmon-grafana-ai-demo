@@ -1,0 +1,1439 @@
+{
+  "uid": "azmon-command-center",
+  "title": "0. Command Center - nube híbrida + IA",
+  "tags": [
+    "azmon-ai-demo",
+    "showcase"
+  ],
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-90m",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      },
+      {
+        "name": "Falla inyectada",
+        "datasource": {
+          "type": "grafana-azure-monitor-datasource",
+          "uid": "__AZMON_DS_UID__"
+        },
+        "enable": true,
+        "iconColor": "#FF3355",
+        "target": {
+          "refId": "Anno",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "AppTraces | where $__timeFilter(TimeGenerated) | where Message startswith 'chaos mode changed' | project TimeGenerated, text = Message",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "table"
+          }
+        },
+        "hide": true
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Tráfico / min",
+      "description": "",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "AppRequests | where $__timeFilter(TimeGenerated) | where Name !has '/health' | summarize rpm = sum(ItemCount) by bin(TimeGenerated, 1m) | order by TimeGenerated asc",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "time_series"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#3D71D9",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "mean"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "orientation": "auto",
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 46,
+          "titleSize": 15
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Latencia p95",
+      "description": "",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "AppRequests | where $__timeFilter(TimeGenerated) | where Name !has '/health' | summarize p95 = percentile(DurationMs, 95) by bin(TimeGenerated, 2m) | order by TimeGenerated asc",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "time_series"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 800
+              },
+              {
+                "color": "red",
+                "value": 1500
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "mean"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "orientation": "auto",
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 46,
+          "titleSize": 15
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Errores",
+      "description": "",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "AppRequests | where $__timeFilter(TimeGenerated) | where Name !has '/health' | summarize total = sum(ItemCount), failed = sumif(ItemCount, Success == false) by bin(TimeGenerated, 2m) | project TimeGenerated, ErrorRate = iff(total == 0, 0.0, 100.0 * failed / total) | order by TimeGenerated asc",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "time_series"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 5
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "mean"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "orientation": "auto",
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 46,
+          "titleSize": 15
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Arc en línea",
+      "description": "",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "resources | where type =~ 'microsoft.hybridcompute/machines' and resourceGroup =~ '__RESOURCE_GROUP__' | summarize Online = countif(properties.status =~ 'Connected')",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "green",
+                "value": 4
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "orientation": "auto",
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 46,
+          "titleSize": 15
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Alertas",
+      "description": "",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "alertsmanagementresources | where type =~ 'microsoft.alertsmanagement/alerts' | where tostring(properties.essentials.targetResourceGroup) =~ '__RESOURCE_GROUP__' | where tostring(properties.essentials.monitorCondition) =~ 'Fired' | summarize Firing = count()",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "orientation": "auto",
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 46,
+          "titleSize": 15
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Anomalías IA",
+      "description": "",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "let step = 5m;\nAppRequests\n| where TimeGenerated between ($__timeFrom() .. $__timeTo()) | where Name !has '/health'\n| make-series p95 = percentile(DurationMs, 95) default = 0, failed = sumif(ItemCount, Success == false) default = 0 on TimeGenerated from $__timeFrom() to $__timeTo() step step\n| extend (latencyFlag, s1, b1) = series_decompose_anomalies(p95, 1.5, -1, 'avg', 0, 'tukey'), (errorFlag, s2, b2) = series_decompose_anomalies(failed, 1.5, -1, 'avg', 0, 'tukey')\n| project Anomalies = array_sum(series_abs(latencyFlag)) + array_sum(series_abs(errorFlag))",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#8F3BB8",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "wideLayout": true,
+        "orientation": "auto",
+        "showPercentChange": false,
+        "text": {
+          "valueSize": 46,
+          "titleSize": 15
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "geomap",
+      "title": "Datacenters conectados con Azure Arc",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "resources\n| where type =~ 'microsoft.hybridcompute/machines' and resourceGroup =~ '__RESOURCE_GROUP__'\n| extend City = tostring(tags.City), Datacenter = tostring(tags.Datacenter), Up = iff(tostring(properties.status) =~ 'Connected', 1, 0)\n| summarize Servers = count(), Online = sum(Up) by Datacenter, City\n| extend latitude = case(City =~ 'Monterrey', 25.6866, City =~ 'CDMX', 19.4326, 0.0),\n         longitude = case(City =~ 'Monterrey', -100.3161, City =~ 'CDMX', -99.1332, 0.0),\n         Health = 100.0 * Online / Servers,\n         Label = strcat(Datacenter, '  ', Online, '/', Servers, ' en línea')\n| project Datacenter, City, Servers, Online, Health, Label, latitude, longitude",
+            "resultFormat": "table"
+          }
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "resources\n| where resourceGroup =~ '__RESOURCE_GROUP__' and location =~ 'centralus'\n| summarize Services = count()\n| extend latitude = 41.5868, longitude = -93.625, Label = strcat('Azure Central US  ', Services, ' recursos')\n| project Label, Services, latitude, longitude",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 50
+              },
+              {
+                "color": "green",
+                "value": 100
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "view": {
+          "id": "coords",
+          "lat": 30.5,
+          "lon": -97.0,
+          "zoom": 3.75
+        },
+        "controls": {
+          "showZoom": false,
+          "mouseWheelZoom": false,
+          "showAttribution": false,
+          "showScale": false
+        },
+        "basemap": {
+          "type": "geojson",
+          "name": "Países",
+          "config": {
+            "src": "public/maps/countries.geojson",
+            "rules": [],
+            "style": {
+              "color": {
+                "fixed": "#22324A"
+              },
+              "opacity": 0.9,
+              "lineWidth": 1
+            }
+          }
+        },
+        "layers": [
+          {
+            "type": "markers",
+            "name": "Datacenters",
+            "filterData": {
+              "id": "byRefId",
+              "options": "A"
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "latitude",
+              "longitude": "longitude"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "fixed": 18,
+                  "min": 18,
+                  "max": 28
+                },
+                "color": {
+                  "field": "Health",
+                  "fixed": "green"
+                },
+                "opacity": 0.95,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/circle.svg"
+                },
+                "symbolAlign": {
+                  "horizontal": "center",
+                  "vertical": "center"
+                },
+                "text": {
+                  "mode": "field",
+                  "field": "Label",
+                  "fixed": ""
+                },
+                "textConfig": {
+                  "fontSize": 13,
+                  "offsetX": 0,
+                  "offsetY": -22,
+                  "textAlign": "center",
+                  "textBaseline": "middle"
+                }
+              }
+            },
+            "tooltip": true
+          },
+          {
+            "type": "markers",
+            "name": "Azure",
+            "filterData": {
+              "id": "byRefId",
+              "options": "B"
+            },
+            "location": {
+              "mode": "coords",
+              "latitude": "latitude",
+              "longitude": "longitude"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "size": {
+                  "fixed": 26,
+                  "min": 26,
+                  "max": 36
+                },
+                "color": {
+                  "fixed": "#3D9DF3"
+                },
+                "opacity": 0.95,
+                "symbol": {
+                  "mode": "fixed",
+                  "fixed": "img/icons/marker/star.svg"
+                },
+                "symbolAlign": {
+                  "horizontal": "center",
+                  "vertical": "center"
+                },
+                "text": {
+                  "mode": "field",
+                  "field": "Label",
+                  "fixed": ""
+                },
+                "textConfig": {
+                  "fontSize": 13,
+                  "offsetX": 0,
+                  "offsetY": -24,
+                  "textAlign": "center",
+                  "textBaseline": "middle"
+                }
+              }
+            },
+            "tooltip": true
+          }
+        ],
+        "tooltip": {
+          "mode": "details"
+        }
+      },
+      "description": ""
+    },
+    {
+      "id": 8,
+      "type": "nodeGraph",
+      "title": "Mapa de servicios en vivo",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "nodes",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "let deps = AppDependencies | where $__timeFilter(TimeGenerated)\n| where DependencyType in~ ('SQL', 'Azure blob', 'HTTP') and Target !has 'monitor.azure.com' and Target !has 'localhost'\n| extend id = case(DependencyType =~ 'SQL', 'Azure SQL', DependencyType =~ 'Azure blob', 'Blob Storage',\n                   Target has 'openai', 'Azure OpenAI', Target has 'vault', 'Key Vault', 'Other')\n| where id !in ('Other', 'Key Vault')\n| summarize calls = sum(ItemCount), failed = sumif(ItemCount, Success == false or toint(ResultCode) >= 400), p95 = percentile(DurationMs, 95) by id;\nlet api = AppRequests | where $__timeFilter(TimeGenerated) | where Name !has '/health' | summarize calls = sum(ItemCount), failed = sumif(ItemCount, Success == false), p95 = percentile(DurationMs, 95);\nunion (deps | extend subtitle = case(id == 'Azure SQL', 'pedidos', id == 'Blob Storage', 'comprobantes', id == 'Azure OpenAI', 'recomendaciones', 'secretos')),\n      (api | extend id = 'Contoso Orders API', subtitle = 'Azure Container Apps'),\n      (api | extend id = 'Clientes', subtitle = 'HTTPS')\n| extend ['title'] = id,\n         mainstat = iff(calls >= 1000, strcat(tostring(round(calls / 1000.0, 1)), 'k'), tostring(calls)),\n         secondarystat = strcat(tostring(toint(p95)), ' ms'),\n         arc__ok = iff(calls == 0, 1.0, 1.0 - todouble(failed) / calls), arc__fail = iff(calls == 0, 0.0, todouble(failed) / calls)\n| project id, ['title'], subtitle, mainstat, secondarystat, arc__ok, arc__fail",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "table"
+          }
+        },
+        {
+          "refId": "edges",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "let deps = AppDependencies | where $__timeFilter(TimeGenerated)\n| where DependencyType in~ ('SQL', 'Azure blob', 'HTTP') and Target !has 'monitor.azure.com' and Target !has 'localhost'\n| extend id = case(DependencyType =~ 'SQL', 'Azure SQL', DependencyType =~ 'Azure blob', 'Blob Storage',\n                   Target has 'openai', 'Azure OpenAI', Target has 'vault', 'Key Vault', 'Other')\n| where id !in ('Other', 'Key Vault')\n| summarize calls = sum(ItemCount), failed = sumif(ItemCount, Success == false or toint(ResultCode) >= 400), p95 = percentile(DurationMs, 95) by id;\nlet api = AppRequests | where $__timeFilter(TimeGenerated) | where Name !has '/health' | summarize calls = sum(ItemCount), failed = sumif(ItemCount, Success == false), p95 = percentile(DurationMs, 95);\nunion (deps | project id = strcat('api-', id), source = 'Contoso Orders API', target = id, p95),\n      (api | project id = 'clientes-api', source = 'Clientes', target = 'Contoso Orders API', p95)\n| project id, source, target, mainstat = strcat(tostring(toint(p95)), ' ms')",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "arc__ok"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "éxito"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "arc__fail"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "displayName",
+                "value": "falla"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "mainstat"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "displayName",
+                "value": "llamadas"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "secondarystat"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "displayName",
+                "value": "p95"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "nodes": {
+          "arcs": [
+            {
+              "field": "arc__ok",
+              "color": "green"
+            },
+            {
+              "field": "arc__fail",
+              "color": "red"
+            }
+          ]
+        },
+        "edges": {},
+        "layoutAlgorithm": "force",
+        "zoomMode": "cooperative"
+      },
+      "description": ""
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "IA: anomalías en latencia (KQL)",
+      "description": "",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "let step = 2m;\nAppRequests\n| where TimeGenerated between ($__timeFrom() .. $__timeTo()) | where Name !has '/health'\n| make-series p95 = percentile(DurationMs, 95) default = 0 on TimeGenerated from $__timeFrom() to $__timeTo() - 2m step step\n| extend (flag, score, baseline) = series_decompose_anomalies(p95, 1.5, -1, 'avg', 0, 'tukey')\n| mv-expand TimeGenerated to typeof(datetime), p95 to typeof(double), flag to typeof(double), baseline to typeof(double)\n| project TimeGenerated, ['latencia p95'] = p95, ['esperado (modelo)'] = baseline, ['anomalía'] = iff(flag > 0, p95, real(null))",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "time_series"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#5794F2"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 18,
+            "gradientMode": "opacity",
+            "showPoints": "never",
+            "spanNulls": true,
+            "lineInterpolation": "smooth"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "esperado (modelo)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#B7B7B7"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "anomalía"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF3355"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "points"
+              },
+              {
+                "id": "custom.pointSize",
+                "value": 14
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "heatmap",
+      "title": "Distribución de latencia",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "AppRequests | where $__timeFilter(TimeGenerated) | where Name !has '/health'\n| summarize ['100'] = sumif(ItemCount, DurationMs <= 100),\n            ['250'] = sumif(ItemCount, DurationMs > 100 and DurationMs <= 250),\n            ['500'] = sumif(ItemCount, DurationMs > 250 and DurationMs <= 500),\n            ['1000'] = sumif(ItemCount, DurationMs > 500 and DurationMs <= 1000),\n            ['2000'] = sumif(ItemCount, DurationMs > 1000 and DurationMs <= 2000),\n            ['4000'] = sumif(ItemCount, DurationMs > 2000 and DurationMs <= 4000),\n            ['8000'] = sumif(ItemCount, DurationMs > 4000 and DurationMs <= 8000),\n            ['+Inf'] = sumif(ItemCount, DurationMs > 8000) by bin(TimeGenerated, 2m)\n| order by TimeGenerated asc",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "time_series"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "calculate": false,
+        "rowsFrame": {
+          "layout": "le"
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "unit": "ms",
+          "reverse": false
+        },
+        "color": {
+          "mode": "scheme",
+          "scheme": "Turbo",
+          "scale": "exponential",
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "steps": 64,
+          "reverse": false
+        },
+        "cellGap": 2,
+        "filterValues": {
+          "le": 1e-09
+        },
+        "showValue": "never",
+        "legend": {
+          "show": false
+        },
+        "tooltip": {
+          "mode": "single",
+          "yHistogram": false,
+          "showColorScale": false
+        },
+        "exemplars": {
+          "color": "rgba(255,0,255,0.7)"
+        }
+      },
+      "description": ""
+    },
+    {
+      "id": 11,
+      "type": "bargauge",
+      "title": "CPU on-prem (Arc + OpenTelemetry)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "__PROM_DS_UID__"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "__PROM_DS_UID__"
+          },
+          "expr": "label_replace(100 * (1 - sum by (\"microsoft.resourceid\") (rate({\"system.cpu.time\", state=\"idle\"}[5m])) / sum by (\"microsoft.resourceid\") (rate({\"system.cpu.time\"}[5m]))), \"server\", \"$1\", \"microsoft.resourceid\", \".*/machines/(.*)\")",
+          "legendFormat": "{{server}}",
+          "editorMode": "code",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "decimals": 0,
+          "color": {
+            "mode": "continuous-GrYlRd"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "displayMode": "lcd",
+        "orientation": "horizontal",
+        "valueMode": "color",
+        "namePlacement": "top",
+        "text": {
+          "titleSize": 14,
+          "valueSize": 22
+        },
+        "showUnfilled": true,
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "maxVizHeight": 40,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "legend": {
+          "showLegend": false
+        }
+      },
+      "description": ""
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Tokens de Azure OpenAI",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "AppDependencies | where $__timeFilter(TimeGenerated) | where isnotempty(Properties['gen_ai.request.model'])\n| summarize ['tokens de entrada'] = sum(tolong(Properties['gen_ai.usage.input_tokens'])),\n            ['tokens de salida'] = sum(tolong(Properties['gen_ai.usage.output_tokens'])) by bin(TimeGenerated, 5m)\n| order by TimeGenerated asc",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "time_series"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "gradientMode": "hue",
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "barAlignment": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tokens de entrada"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8F3BB8"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tokens de salida"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2CC0C"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": ""
+    },
+    {
+      "id": 13,
+      "type": "state-timeline",
+      "title": "Conectividad Arc (heartbeat)",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 23,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Log Analytics",
+          "azureLogAnalytics": {
+            "query": "Heartbeat\n| where TimeGenerated between ($__timeFrom() .. $__timeTo()) | where ResourceProvider =~ 'Microsoft.HybridCompute'\n| make-series hb = count() default = 0 on TimeGenerated from $__timeFrom() to now() - 5m step 5m by Computer\n| mv-expand TimeGenerated to typeof(datetime), hb to typeof(long)\n| project TimeGenerated, Computer, estado = iff(hb > 0, 1, 0)\n| order by TimeGenerated asc",
+            "resources": [
+              "__LAW_ID__"
+            ],
+            "resultFormat": "time_series"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.Computer}",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "sin señal",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "en línea",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 85
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showValue": "never",
+        "mergeValues": true,
+        "alignValue": "center",
+        "rowHeight": 0.8,
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "description": ""
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Alertas (24 h)",
+      "datasource": {
+        "type": "grafana-azure-monitor-datasource",
+        "uid": "__AZMON_DS_UID__"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 23,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-azure-monitor-datasource",
+            "uid": "__AZMON_DS_UID__"
+          },
+          "queryType": "Azure Resource Graph",
+          "subscriptions": [
+            "__SUBSCRIPTION_ID__"
+          ],
+          "azureResourceGraph": {
+            "query": "alertsmanagementresources\n| where type =~ 'microsoft.alertsmanagement/alerts'\n| where tostring(properties.essentials.targetResourceGroup) =~ '__RESOURCE_GROUP__'\n| where todatetime(properties.essentials.startDateTime) > ago(1d)\n| project Inicio = todatetime(properties.essentials.startDateTime), Alerta = name,\n          Severidad = tostring(properties.essentials.severity), Estado = tostring(properties.essentials.monitorCondition),\n          Recurso = tostring(properties.essentials.targetResourceName)\n| order by Inicio desc",
+            "resultFormat": "table"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estado"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "gradient"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Fired": {
+                        "text": "Disparada",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "Resolved": {
+                        "text": "Resuelta",
+                        "color": "green",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "description": ""
+    }
+  ]
+}

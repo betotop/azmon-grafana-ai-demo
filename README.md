@@ -182,6 +182,7 @@ Carpeta **Azure Monitor AI Demo** en Grafana:
 
 | Dashboard | Contenido |
 |---|---|
+| 0. Command Center - nube híbrida + IA | Vista para proyectar: KPIs, mapa de servicios en vivo, anomalías de latencia con KQL, mapa de los datacenters con Arc, heatmap de latencia, CPU on-prem, tokens de Azure OpenAI, conectividad Arc y alertas. Los paneles de Arc quedan vacíos sin `ENABLE_ARC` |
 | 1. Golden signals | Requests, p95, tasa de error, disponibilidad, dependencias, excepciones y paneles PromQL |
 | 2. Infrastructure | Métricas de plataforma y logs de Container Apps, SQL, Storage y Key Vault |
 | 3. AI insights | Anomalías y forecast con KQL, alertas por Azure Resource Graph, bitácora de fallas, telemetría GenAI |
@@ -189,6 +190,11 @@ Carpeta **Azure Monitor AI Demo** en Grafana:
 | 5. Hybrid - Azure Arc servers | Inventario, métricas, logs, updates pendientes y cumplimiento de policy de los servidores on-prem (con `ENABLE_ARC`) |
 
 Cada dashboard marca con una anotación roja el momento en que se inyectó una falla.
+
+El Command Center está pensado para pantalla completa: agrega `?kiosk&_dash.hideTimePicker=true&_dash.hideVariables=true`
+a su URL. La detección de anomalías compara contra el resto de la ventana de tiempo, así que marca la falla mientras
+ocupa menos de una cuarta parte del rango; si el incidente lleva mucho tiempo, amplía el rango o usa uno fijo que
+empiece antes de la falla.
 
 Las métricas que llegan por OTLP al Azure Monitor workspace conservan los nombres de OpenTelemetry, con puntos.
 En PromQL van entre comillas: `sum by (product) ({"contoso.orders.created"})`. Son deltas por intervalo de
